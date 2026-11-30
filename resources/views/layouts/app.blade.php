@@ -22,8 +22,80 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     @php
+        $isHalamanPrivat = request()->routeIs(
+            'barang.create',
+            'barang.edit',
+            'chat.*',
+            'wishlist.*',
+            'profil.edit',
+            'profil.saya'
+        ) || (request()->routeIs('profil.show') && auth()->check() && isset($penjual) && (int) auth()->id() === (int) $penjual->id);
+
         $gaMeasurementId = trim((string) config('services.google_analytics.measurement_id', ''));
     @endphp
+    @if (auth()->check() || $isHalamanPrivat)
+        <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+        <meta http-equiv="Pragma" content="no-cache">
+        <meta http-equiv="Expires" content="0">
+        <script>
+            // Perlindungan Back-Forward Cache (bfcache): jika halaman dipulihkan melalui tombol Back/Forward
+            // setelah pengguna logout, periksa ulang sesi ke server dan segera arahkan ke halaman masuk.
+            (function () {
+                var renderedAuth = {{ auth()->check() ? 'true' : 'false' }};
+                var renderedUserId = {{ (int) (auth()->id() ?? 0) }};
+                var isPrivatePage = {{ $isHalamanPrivat ? 'true' : 'false' }};
+                var sessionCheckUrl = @json(route('auth.session-status'));
+                var loginUrl = @json(route('login'));
+
+                function verifySessionAfterHistoryRestore(isHistoryRestore) {
+                    if (!isHistoryRestore) return;
+
+                    fetch(sessionCheckUrl + '?_t=' + Date.now(), {
+                        method: 'GET',
+                        cache: 'no-store',
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Cache-Control': 'no-cache, no-store, must-revalidate',
+                            'Pragma': 'no-cache'
+                        }
+                    })
+                        .then(function (res) {
+                            return res.ok ? res.json() : { authenticated: false };
+                        })
+                        .then(function (data) {
+                            var sessionStillValid = Boolean(data && data.authenticated)
+                                && (!renderedUserId || Number(data.user_id) === renderedUserId);
+
+                            if (!sessionStillValid) {
+                                document.documentElement.style.visibility = 'hidden';
+                                if (isPrivatePage) {
+                                    window.location.replace(loginUrl);
+                                } else {
+                                    window.location.reload();
+                                }
+                            }
+                        })
+                        .catch(function () {
+                            if (isPrivatePage) {
+                                window.location.reload();
+                            }
+                        });
+                }
+
+                window.addEventListener('pageshow', function (event) {
+                    var navEntries = (window.performance && typeof performance.getEntriesByType === 'function')
+                        ? performance.getEntriesByType('navigation')
+                        : [];
+                    var navType = (navEntries && navEntries[0] && navEntries[0].type) ? navEntries[0].type : '';
+                    var legacyBackForward = Boolean(window.performance && performance.navigation && performance.navigation.type === 2);
+                    var isHistoryRestore = Boolean(event.persisted) || navType === 'back_forward' || legacyBackForward;
+
+                    verifySessionAfterHistoryRestore(isHistoryRestore);
+                });
+            })();
+        </script>
+    @endif
     @if ($gaMeasurementId !== '')
         <!-- Google Analytics Opsional (Tanpa mengirim isi pesan, nomor HP, email, atau data pribadi) -->
         <script async src="https://www.googletagmanager.com/gtag/js?id={{ urlencode($gaMeasurementId) }}"></script>
@@ -200,7 +272,7 @@
                                 <circle cx="9" cy="7" r="4"/>
                                 <path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M19 8v6M16 11h6"/>
                             </svg>
-                            <span>Daftar Akun</span>
+                            <span>Daftar</span>
                         </a>
                     @endauth
                     <a href="{{ route('tentang') }}" class="hamburger-nav-item {{ request()->routeIs('tentang') ? 'active' : '' }}" role="menuitem">
@@ -239,6 +311,64 @@
                             <span class="theme-switch-thumb"></span>
                         </span>
                     </button>
+                </div>
+
+                <div class="hamburger-panel-divider"></div>
+
+                <!-- Tombol On/Off Push Notification di dalam Menu Navigasi (Ikon 3 Garis) -->
+                <div class="hamburger-panel-section">
+                    <p class="hamburger-panel-label">Notifikasi Pesan</p>
+                    @auth
+                        <button
+                            type="button"
+                            id="btn-drawer-push-notif-toggle"
+                            class="header-push-toggle-btn"
+                            data-chat-notif-toggle
+                            role="switch"
+                            aria-checked="false"
+                            onclick="toggleBarantauChatNotif(event)"
+                            style="width: fit-content;"
+                        >
+                            <span class="push-toggle-icon-wrap" aria-hidden="true">
+                                <svg class="push-bell-icon-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                                </svg>
+                                <svg class="push-bell-icon-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                                    <path d="M18.63 13A17.89 17.89 0 0 1 18 8"/>
+                                    <path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/>
+                                    <path d="M18 8a6 6 0 0 0-9.33-5"/>
+                                    <line x1="1" y1="1" x2="23" y2="23"/>
+                                </svg>
+                            </span>
+                            <span class="push-toggle-label">
+                                Notif: <strong data-chat-notif-state>OFF</strong>
+                            </span>
+                        </button>
+                        <p class="helper-text" data-webpush-status-text style="margin: 0.4rem 0 0; font-size: 0.72rem; line-height: 1.4;">
+                            Tekan tombol Notif untuk mengaktifkan notifikasi pesan chat di perangkat ini.
+                        </p>
+                    @else
+                        <a
+                            href="{{ route('login') }}"
+                            class="header-push-toggle-btn"
+                            style="width: fit-content;"
+                        >
+                            <span class="push-toggle-icon-wrap" aria-hidden="true">
+                                <svg class="push-bell-icon-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="display: block;">
+                                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                                    <path d="M18.63 13A17.89 17.89 0 0 1 18 8"/>
+                                    <path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/>
+                                    <path d="M18 8a6 6 0 0 0-9.33-5"/>
+                                    <line x1="1" y1="1" x2="23" y2="23"/>
+                                </svg>
+                            </span>
+                            <span class="push-toggle-label">
+                                Notif: <strong>OFF</strong> (Masuk)
+                            </span>
+                        </a>
+                    @endauth
                 </div>
 
                 @auth

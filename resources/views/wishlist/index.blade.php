@@ -96,16 +96,16 @@
                             {{ $lokasiLengkap }}
                         </p>
 
-                        <div style="margin-top: 0.9rem; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;">
+                        <div class="wishlist-card-actions">
                             <a href="{{ route('barang.show', $barang) }}" class="seller-chip" style="margin-top: 0;">
-                                Lihat Detail Barang &rarr;
+                                Lihat Detail &rarr;
                             </a>
 
                             <form method="POST" action="{{ route('wishlist.destroy', $barang) }}">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" style="background: transparent; border: none; font-size: 0.78rem; font-weight: 700; color: #B02A1E; text-decoration: underline;">
-                                    Hapus dari Wishlist
+                                <button type="submit" class="wishlist-remove-text-btn">
+                                    Hapus
                                 </button>
                             </form>
                         </div>
@@ -118,8 +118,10 @@
             <p class="font-display" style="font-size: 1.5rem; font-weight: 600; color: var(--text);">
                 Wishlist Anda masih kosong.
             </p>
-            <p style="margin-top: 0.45rem; margin-bottom: 1.25rem;">
-                            <a href="{{ route('barang.index') }}" class="button-primary">
+            <p style="margin-top: 0.45rem; margin-bottom: 1.25rem; color: var(--muted);">
+                Tekan ikon hati pada barang yang Anda minati di katalog untuk menyimpannya ke dalam daftar ini.
+            </p>
+            <a href="{{ route('barang.index') }}" class="button-primary">
                 Jelajahi Barang Sekarang
             </a>
         </div>

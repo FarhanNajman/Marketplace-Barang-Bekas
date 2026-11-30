@@ -4,6 +4,7 @@
 @section('description', 'Perbarui informasi profil, username, foto profil, dan bio Anda.')
 
 @section('content')
+    <div class="auth-wrapper" style="max-width: 680px;">
         <div class="auth-header">
             <h1>Edit Profil</h1>
             <p>Atur username, foto profil, dan bio yang akan ditampilkan pada halaman profil penjual Anda.</p>
@@ -14,7 +15,7 @@
                 @csrf
                 @method('PUT')
 
-                <div style="display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1.75rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border);">
+                <div class="profile-edit-photo-row">
                     <div class="profile-avatar" style="width: 84px; height: 84px; font-size: 1.75rem;">
                         @if ($user->urlFotoProfil())
                             <img src="{{ $user->urlFotoProfil() }}" alt="Foto profil {{ $user->name }}">
@@ -22,7 +23,7 @@
                             <span>{{ $user->inisial() }}</span>
                         @endif
                     </div>
-                    <div style="flex: 1;">
+                    <div style="flex: 1; min-width: 200px;">
                         <label for="foto_profil" style="display: block; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.45rem;">
                             Foto Profil
                         </label>

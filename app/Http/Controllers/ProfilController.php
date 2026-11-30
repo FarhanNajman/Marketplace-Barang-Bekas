@@ -39,6 +39,16 @@ class ProfilController extends Controller
     }
 
     /**
+     * Arahkan / tampilkan halaman profil milik pengguna yang sedang login.
+     */
+    public function profilSaya(Request $request): RedirectResponse
+    {
+        return redirect()->route('profil.show', [
+            'username' => $request->user()->username,
+        ]);
+    }
+
+    /**
      * Tampilkan form edit profil pengguna yang sedang masuk.
      */
     public function edit(Request $request): View

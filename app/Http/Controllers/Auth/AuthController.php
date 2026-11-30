@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\OtpLupaPassword;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
@@ -237,7 +238,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Proses logout pengguna.
+     * Proses logout pengguna: batalkan sesi, regenerasi token CSRF, dan arahkan ke halaman publik.
      */
     public function logout(Request $request): RedirectResponse
     {
@@ -248,7 +249,27 @@ class AuthController extends Controller
 
         return redirect()
             ->route('login')
-            ->with('status', 'Anda telah keluar dari akun.');
+            ->with('status', 'Anda telah keluar dari akun.')
+            ->withHeaders([
+                'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0, private',
+                'Pragma' => 'no-cache',
+                'Expires' => 'Sat, 01 Jan 2000 00:00:00 GMT',
+            ]);
+    }
+
+    /**
+     * Periksa status sesi login secara real-time saat halaman dipulihkan dari Back-Forward Cache (bfcache).
+     */
+    public function sessionStatus(): JsonResponse
+    {
+        return response()->json([
+            'authenticated' => Auth::check(),
+            'user_id' => Auth::id() ? (int) Auth::id() : null,
+        ])->withHeaders([
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0, private',
+            'Pragma' => 'no-cache',
+            'Expires' => 'Sat, 01 Jan 2000 00:00:00 GMT',
+        ]);
     }
 
     /**

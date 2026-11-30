@@ -41,6 +41,14 @@
         } elseif (!empty($provinsiTerpilih)) {
             $ringkasanWilayahAktif = 'Provinsi ' . $provinsiTerpilih->nama_wilayah;
         }
+
+        $daftarPilihanUrutkan = [
+            'terbaru' => 'Terbaru',
+            'terlama' => 'Terlama',
+            'harga_asc' => 'Harga Terendah',
+            'harga_desc' => 'Harga Tertinggi',
+        ];
+        $labelUrutkanAktif = $daftarPilihanUrutkan[$urutkan] ?? 'Terbaru';
     @endphp
 
     <!-- Bar Kategori Cepat & Filter Cepat Katalog -->
@@ -137,109 +145,151 @@
                     <input type="hidden" name="baru" value="1">
                 @endif
 
-                <div class="catalog-wilayah-filter-grid">
-                    <div class="catalog-filter-field">
-                        <label for="filter-provinsi-id" class="catalog-filter-label">1. Provinsi</label>
-                        <select
-                            id="filter-provinsi-id"
-                            name="provinsi_id"
-                            class="form-control catalog-filter-select"
-                            aria-label="Filter berdasarkan Provinsi"
-                        >
-                            <option value="">Semua Provinsi</option>
-                            @foreach ($provinsiList as $prov)
-                                <option value="{{ $prov->id }}" {{ (int) $provinsiId === $prov->id ? 'selected' : '' }}>
-                                    {{ $prov->nama_wilayah }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
+                <!-- Baris Ringkas: Tombol Buka/Tutup Filter Wilayah Bertingkat + Pilihan Urutkan -->
+                <div class="catalog-filter-topbar">
+                    <button
+                        type="button"
+                        class="catalog-filter-toggle-btn {{ $adaFilterWilayah ? 'has-active' : '' }}"
+                        id="btn-toggle-panel-wilayah"
+                        aria-expanded="{{ $adaFilterWilayah ? 'true' : 'false' }}"
+                        aria-controls="panel-filter-wilayah-bertingkat"
+                        onclick="toggleCatalogWilayahPanel()"
+                    >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                            <circle cx="12" cy="10" r="3"/>
+                        </svg>
+                        <span class="catalog-filter-toggle-text">
+                            {{ $ringkasanWilayahAktif ? $ringkasanWilayahAktif : 'Filter Wilayah' }}
+                        </span>
+                        <svg class="catalog-filter-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <path d="m6 9 6 6 6-6"/>
+                        </svg>
+                    </button>
 
-                    <div class="catalog-filter-field">
-                        <label for="filter-kabupaten-id" class="catalog-filter-label">2. Kabupaten / Kota</label>
-                        <select
-                            id="filter-kabupaten-id"
-                            name="kabupaten_kota_id"
-                            class="form-control catalog-filter-select"
-                            aria-label="Filter berdasarkan Kabupaten atau Kota"
-                            {{ empty($provinsiId) ? 'disabled' : '' }}
+                    <div class="catalog-sort-dropdown-wrap" id="catalog-sort-dropdown-wrap">
+                        <input type="hidden" name="urutkan" id="filter-urutkan" value="{{ $urutkan }}">
+                        <button
+                            type="button"
+                            class="catalog-sort-dropdown-btn {{ $urutkan !== 'terbaru' ? 'has-active' : '' }}"
+                            id="btn-toggle-sort-dropdown"
+                            aria-haspopup="listbox"
+                            aria-expanded="false"
+                            aria-controls="panel-sort-dropdown"
+                            onclick="toggleCatalogSortDropdown(event)"
                         >
-                            <option value="">{{ empty($provinsiId) ? 'Pilih Provinsi terlebih dahulu' : 'Semua Kabupaten / Kota' }}</option>
-                            @foreach ($kabupatenKotaList as $kab)
-                                <option value="{{ $kab->id }}" {{ (int) $kabupatenKotaId === $kab->id ? 'selected' : '' }}>
-                                    {{ $kab->nama_wilayah }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div class="catalog-filter-field">
-                        <label for="filter-kecamatan-id" class="catalog-filter-label">3. Kecamatan</label>
-                        <select
-                            id="filter-kecamatan-id"
-                            name="kecamatan_id"
-                            class="form-control catalog-filter-select"
-                            aria-label="Filter berdasarkan Kecamatan"
-                            {{ empty($kabupatenKotaId) ? 'disabled' : '' }}
-                        >
-                            <option value="">{{ empty($kabupatenKotaId) ? 'Pilih Kabupaten / Kota terlebih dahulu' : 'Semua Kecamatan' }}</option>
-                            @foreach ($kecamatanFilterList as $kec)
-                                <option value="{{ $kec->id }}" {{ (int) $kecamatanId === $kec->id ? 'selected' : '' }}>
-                                    Kec. {{ $kec->nama_wilayah }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    <div class="catalog-filter-field">
-                        <label for="filter-urutkan" class="catalog-filter-label">Urutkan Hasil</label>
-                        <select
-                            id="filter-urutkan"
-                            name="urutkan"
-                            class="form-control catalog-filter-select"
-                            aria-label="Urutkan daftar barang"
-                            onchange="this.form.submit()"
-                        >
-                            <option value="terbaru" {{ $urutkan === 'terbaru' ? 'selected' : '' }}>Terbaru</option>
-                            <option value="terlama" {{ $urutkan === 'terlama' ? 'selected' : '' }}>Terlama</option>
-                            <option value="harga_asc" {{ $urutkan === 'harga_asc' ? 'selected' : '' }}>Harga: Terendah ke Tertinggi</option>
-                            <option value="harga_desc" {{ $urutkan === 'harga_desc' ? 'selected' : '' }}>Harga: Tertinggi ke Terendah</option>
-                        </select>
-                    </div>
-
-                    <div class="catalog-filter-actions">
-                        <button type="submit" class="btn catalog-filter-submit" id="btn-terapkan-filter-wilayah">
-                            Terapkan Filter
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="m3 16 4 4 4-4"/>
+                                <path d="M7 20V4"/>
+                                <path d="m21 8-4-4-4 4"/>
+                                <path d="M17 4v16"/>
+                            </svg>
+                            <span class="catalog-sort-btn-prefix">Urutkan:</span>
+                            <span class="catalog-sort-btn-value" id="label-sort-dropdown-aktif">{{ $labelUrutkanAktif }}</span>
+                            <svg class="catalog-filter-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                <path d="m6 9 6 6 6-6"/>
+                            </svg>
                         </button>
-                        @if ($adaFilterAktif || ($urutkan !== 'terbaru'))
-                            <a href="{{ route('beranda') }}" class="quick-chip-reset" id="btn-reset-filter">
-                                &times; Reset
-                            </a>
-                        @endif
+
+                        <div
+                            id="panel-sort-dropdown"
+                            class="catalog-sort-dropdown-menu"
+                            role="listbox"
+                            aria-label="Pilihan urutan barang"
+                        >
+                            @foreach ($daftarPilihanUrutkan as $kodeUrut => $labelUrut)
+                                <button
+                                    type="button"
+                                    role="option"
+                                    aria-selected="{{ $urutkan === $kodeUrut ? 'true' : 'false' }}"
+                                    class="catalog-sort-option {{ $urutkan === $kodeUrut ? 'active' : '' }}"
+                                    onclick="selectCatalogSortOption('{{ $kodeUrut }}')"
+                                >
+                                    <span>{{ $labelUrut }}</span>
+                                    @if ($urutkan === $kodeUrut)
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <polyline points="20 6 9 17 4 12"/>
+                                        </svg>
+                                    @endif
+                                </button>
+                            @endforeach
+                        </div>
                     </div>
                 </div>
 
-                @if ($ringkasanWilayahAktif || $kataKunci !== '' || !empty($kategoriId))
-                    <div class="catalog-active-filter-bar" role="status">
-                        <span class="catalog-active-filter-text">
-                            Filter aktif:
-                            @if ($kataKunci !== '')
-                                <strong>"{{ $kataKunci }}"</strong>
+                <!-- Panel Pilihan Wilayah Bertingkat (Provinsi -> Kabupaten/Kota -> Kecamatan) -->
+                <div
+                    id="panel-filter-wilayah-bertingkat"
+                    class="catalog-wilayah-collapsible {{ $adaFilterWilayah ? 'open' : '' }}"
+                >
+                    <div class="catalog-wilayah-filter-grid">
+                        <div class="catalog-filter-field">
+                            <label for="filter-provinsi-id" class="catalog-filter-label">1. Provinsi</label>
+                            <select
+                                id="filter-provinsi-id"
+                                name="provinsi_id"
+                                class="form-control catalog-filter-select"
+                                aria-label="Filter berdasarkan Provinsi"
+                            >
+                                <option value="">Semua Provinsi</option>
+                                @foreach ($provinsiList as $prov)
+                                    <option value="{{ $prov->id }}" {{ (int) $provinsiId === $prov->id ? 'selected' : '' }}>
+                                        {{ $prov->nama_wilayah }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="catalog-filter-field">
+                            <label for="filter-kabupaten-id" class="catalog-filter-label">2. Kabupaten / Kota</label>
+                            <select
+                                id="filter-kabupaten-id"
+                                name="kabupaten_kota_id"
+                                class="form-control catalog-filter-select"
+                                aria-label="Filter berdasarkan Kabupaten atau Kota"
+                                {{ empty($provinsiId) ? 'disabled' : '' }}
+                            >
+                                <option value="">{{ empty($provinsiId) ? 'Pilih Provinsi dulu' : 'Semua Kab / Kota' }}</option>
+                                @foreach ($kabupatenKotaList as $kab)
+                                    <option value="{{ $kab->id }}" {{ (int) $kabupatenKotaId === $kab->id ? 'selected' : '' }}>
+                                        {{ $kab->nama_wilayah }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="catalog-filter-field">
+                            <label for="filter-kecamatan-id" class="catalog-filter-label">3. Kecamatan</label>
+                            <select
+                                id="filter-kecamatan-id"
+                                name="kecamatan_id"
+                                class="form-control catalog-filter-select"
+                                aria-label="Filter berdasarkan Kecamatan"
+                                {{ empty($kabupatenKotaId) ? 'disabled' : '' }}
+                            >
+                                <option value="">{{ empty($kabupatenKotaId) ? 'Pilih Kab / Kota dulu' : 'Semua Kecamatan' }}</option>
+                                @foreach ($kecamatanFilterList as $kec)
+                                    <option value="{{ $kec->id }}" {{ (int) $kecamatanId === $kec->id ? 'selected' : '' }}>
+                                        Kec. {{ $kec->nama_wilayah }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="catalog-filter-actions">
+                            <button type="submit" class="btn catalog-filter-submit" id="btn-terapkan-filter-wilayah">
+                                Terapkan Filter
+                            </button>
+                            @if ($adaFilterAktif || ($urutkan !== 'terbaru'))
+                                <a href="{{ route('beranda') }}" class="quick-chip-reset" id="btn-reset-filter">
+                                    &times; Reset
+                                </a>
                             @endif
-                            @if (!empty($kategoriId))
-                                @php
-                                    $katAktif = $kategoriList->firstWhere('id', (int) $kategoriId);
-                                @endphp
-                                @if ($katAktif)
-                                    <span>&bull; Kategori: <strong>{{ $katAktif->nama_kategori }}</strong></span>
-                                @endif
-                            @endif
-                            @if ($ringkasanWilayahAktif)
-                                <span>&bull; Lokasi: <strong>{{ $ringkasanWilayahAktif }}</strong></span>
-                            @endif
-                        </span>
+                        </div>
                     </div>
-                @endif
+                </div>
+
+                
             </form>
         </div>
 
@@ -406,6 +456,53 @@
     </section>
 
     <script>
+        function closeCatalogSortDropdown() {
+            const sortPanel = document.getElementById('panel-sort-dropdown');
+            const sortBtn = document.getElementById('btn-toggle-sort-dropdown');
+            if (sortPanel) sortPanel.classList.remove('open');
+            if (sortBtn) sortBtn.setAttribute('aria-expanded', 'false');
+        }
+
+        function toggleCatalogSortDropdown(event) {
+            if (event) event.stopPropagation();
+            const sortPanel = document.getElementById('panel-sort-dropdown');
+            const sortBtn = document.getElementById('btn-toggle-sort-dropdown');
+            if (!sortPanel || !sortBtn) return;
+            const isOpen = sortPanel.classList.toggle('open');
+            sortBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        }
+
+        function selectCatalogSortOption(nilaiUrutkan) {
+            const inputUrutkan = document.getElementById('filter-urutkan');
+            const formWilayah = document.getElementById('form-filter-wilayah');
+            if (!inputUrutkan || !formWilayah) return;
+            inputUrutkan.value = nilaiUrutkan;
+            closeCatalogSortDropdown();
+            formWilayah.submit();
+        }
+
+        function toggleCatalogWilayahPanel() {
+            const panel = document.getElementById('panel-filter-wilayah-bertingkat');
+            const btn = document.getElementById('btn-toggle-panel-wilayah');
+            if (!panel || !btn) return;
+            closeCatalogSortDropdown();
+            const isOpen = panel.classList.toggle('open');
+            btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        }
+
+        document.addEventListener('click', function (event) {
+            const wrap = document.getElementById('catalog-sort-dropdown-wrap');
+            if (wrap && !wrap.contains(event.target)) {
+                closeCatalogSortDropdown();
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                closeCatalogSortDropdown();
+            }
+        });
+
         (function () {
             const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             const heroCards = document.querySelectorAll('#hero-fade-carousel .hero-stack-card');

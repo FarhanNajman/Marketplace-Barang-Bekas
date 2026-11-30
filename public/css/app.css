@@ -3397,31 +3397,205 @@ html[data-theme="dark"] .image-upload-box:focus-within {
    Filter Wilayah Bertingkat (Provinsi -> Kabupaten/Kota -> Kecamatan) & Paginasi
    ========================================================================== */
 .catalog-wilayah-filter-card {
-    margin-bottom: 1.5rem;
-    padding: 1rem 1.15rem;
-    border-radius: 16px;
+    margin-bottom: 1.15rem;
+    padding: 0.7rem 0.9rem;
+    border-radius: 14px;
     border: 1px solid var(--border);
     background: var(--surface);
     box-shadow: 0 8px 24px -14px rgba(17, 17, 17, 0.12);
 }
 
-.catalog-wilayah-filter-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-    align-items: end;
+.catalog-filter-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem;
 }
 
-@media (min-width: 640px) {
-    .catalog-wilayah-filter-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+.catalog-filter-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    height: 38px;
+    padding: 0 0.75rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-alt);
+    color: var(--text);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    min-width: 0;
+    flex: 1;
+    max-width: 340px;
+    transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.catalog-filter-toggle-btn:hover,
+.catalog-filter-toggle-btn.has-active {
+    border-color: var(--accent);
+}
+
+.catalog-filter-toggle-btn svg:first-child {
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+.catalog-filter-toggle-text {
+    flex: 1;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.catalog-filter-chevron {
+    flex-shrink: 0;
+    color: var(--muted);
+    transition: transform 180ms ease;
+}
+
+.catalog-filter-toggle-btn[aria-expanded="true"] .catalog-filter-chevron {
+    transform: rotate(180deg);
+}
+
+.catalog-sort-dropdown-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.catalog-sort-dropdown-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    height: 38px;
+    padding: 0 0.72rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-alt);
+    color: var(--text);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.catalog-sort-dropdown-btn:hover,
+.catalog-sort-dropdown-btn.has-active,
+.catalog-sort-dropdown-btn[aria-expanded="true"] {
+    border-color: var(--accent);
+}
+
+.catalog-sort-dropdown-btn svg:first-child {
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+.catalog-sort-btn-prefix {
+    color: var(--muted);
+    font-weight: 700;
+}
+
+@media (max-width: 440px) {
+    .catalog-sort-btn-prefix {
+        display: none;
     }
+}
+
+.catalog-sort-btn-value {
+    color: var(--text);
+    font-weight: 800;
+}
+
+.catalog-sort-dropdown-btn[aria-expanded="true"] .catalog-filter-chevron {
+    transform: rotate(180deg);
+}
+
+.catalog-sort-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 175px;
+    padding: 0.35rem;
+    border-radius: 12px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    box-shadow: 0 12px 28px rgba(24, 19, 15, 0.14);
+    z-index: 45;
+    display: none;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.catalog-sort-dropdown-menu.open {
+    display: flex;
+}
+
+.catalog-sort-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem 0.65rem;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.catalog-sort-option:hover {
+    background: var(--bg-alt);
+}
+
+.catalog-sort-option.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 800;
+}
+
+.catalog-sort-option svg {
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+.catalog-wilayah-collapsible {
+    display: none;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px dashed var(--border);
+}
+
+.catalog-wilayah-collapsible.open {
+    display: block;
+}
+
+.catalog-wilayah-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    align-items: end;
 }
 
 @media (min-width: 1024px) {
     .catalog-wilayah-filter-grid {
-        grid-template-columns: 1fr 1.1fr 1.1fr 0.95fr auto;
+        grid-template-columns: 1fr 1.1fr 1.1fr auto;
     }
+}
+
+.catalog-active-reset-link {
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: var(--accent);
+    text-decoration: underline;
 }
 
 .catalog-filter-field {
@@ -4763,6 +4937,491 @@ html[data-theme="dark"] .floating-chat-badge {
     .chat-toast-popup {
         right: 1rem;
         bottom: 4.85rem;
+    }
+}
+
+/* ==========================================================================
+   Penyesuaian Responsif Mobile (360px - 390px) & Katalog 2 Kolom
+   ========================================================================== */
+.profile-edit-photo-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.25rem;
+    margin-bottom: 1.75rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.wishlist-card-actions {
+    margin-top: 0.75rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.4rem 0.65rem;
+}
+
+.wishlist-remove-text-btn {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #B02A1E;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+html[data-theme="dark"] .wishlist-remove-text-btn {
+    color: #FF8A7A;
+}
+
+/* Pastikan lokasi pada kartu barang terpotong rapi jika terlalu panjang */
+.product-location span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+    .site-container {
+        padding-left: 0.9rem;
+        padding-right: 0.9rem;
+    }
+
+    /* Katalog 2 Kolom di Tampilan Mobile (360-390px) — Proporsional, Tidak Terlalu Kecil & Tidak Terlalu Besar */
+    .products-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.75rem !important;
+    }
+
+    .product-card {
+        border-radius: 13px;
+        min-width: 0;
+    }
+
+    .product-media {
+        aspect-ratio: 1 / 1;
+        width: 100%;
+    }
+
+    .product-media img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    /* Tombol Favorit (Hati) & Badge Terjual berada di sudut foto, nyaman disentuh & tidak menutupi teks info */
+    .wishlist-heart-form {
+        top: 0.5rem;
+        right: 0.5rem;
+    }
+
+    .wishlist-heart-btn {
+        width: 36px;
+        height: 36px;
+    }
+
+    .wishlist-heart-btn svg {
+        width: 17px;
+        height: 17px;
+    }
+
+    .product-badge {
+        top: 0.5rem;
+        left: 0.5rem;
+        padding: 0.26rem 0.58rem;
+        font-size: 0.66rem;
+        letter-spacing: 0.07em;
+    }
+
+    .product-hover-arrow {
+        display: none;
+    }
+
+    .product-info {
+        padding: 0.75rem 0.78rem 0.85rem;
+        gap: 0.34rem;
+    }
+
+    .product-top {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.22rem;
+        margin-bottom: 0.18rem;
+    }
+
+    .product-price {
+        font-size: 1rem;
+        line-height: 1.22;
+        word-break: break-word;
+    }
+
+    .product-title {
+        max-width: 100%;
+        font-size: 0.88rem;
+        line-height: 1.35;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        word-break: break-word;
+    }
+
+    .product-category {
+        font-size: 0.72rem;
+        margin-bottom: 0.28rem !important;
+        line-height: 1.38;
+    }
+
+    .product-meta-badges {
+        gap: 0.3rem;
+    }
+
+    .card-meta-tag {
+        font-size: 0.7rem;
+        padding: 0.16rem 0.45rem;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .card-status-tag {
+        font-size: 0.68rem;
+        padding: 0.16rem 0.45rem;
+    }
+
+    .product-location {
+        padding-top: 0.4rem;
+        font-size: 0.74rem;
+        gap: 0.3rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .product-location svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+    }
+
+    .wishlist-card-actions .seller-chip {
+        font-size: 0.76rem;
+    }
+
+    /* Navbar Mobile Diperbesar Agar Nyaman Disentuh & Proporsional (Logo + Form Pencarian Sebaris) */
+    .nav-drawer-wrap {
+        top: 50%;
+        left: 12px;
+        transform: translateY(-50%);
+    }
+
+    .hamburger-nav-btn {
+        width: 42px;
+        height: 42px;
+    }
+
+    .header-with-corner-menu {
+        padding-left: 0.85rem !important;
+        padding-right: 0.85rem !important;
+    }
+
+    .header-marketplace-top {
+        flex-wrap: nowrap !important;
+        align-items: center;
+        min-height: 68px;
+        padding: 0.75rem 0;
+        gap: 0.55rem;
+    }
+
+    /* Logo di samping kanan tombol hamburger, dan form pencarian langsung di samping kanan logo */
+    .header-marketplace-top > .brand-logo {
+        margin-left: 3.05rem;
+        flex-shrink: 0;
+    }
+
+    .brand-logo-img {
+        height: 31px;
+    }
+
+    .brand-wordmark {
+        font-size: 0.66rem;
+    }
+
+    /* Sembunyikan tombol Jual Barang mobile & tombol Notif di bar atas karena sudah ada di tombol navigasi (hamburger) */
+    .mobile-header-controls,
+    .header-notif-wrap,
+    .header-filter-select-wrap,
+    .header-filter-wilayah-wrap,
+    .header-search-form > .header-field-group > .header-field-label {
+        display: none !important;
+    }
+
+    .header-search-form {
+        order: 0 !important;
+        display: flex !important;
+        flex-direction: row;
+        align-items: center;
+        gap: 0.38rem;
+        flex: 1;
+        width: auto !important;
+        min-width: 0;
+    }
+
+    .header-search-form > .header-field-group {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .header-search-icon {
+        left: 0.65rem;
+        width: 15px;
+        height: 15px;
+    }
+
+    .header-search-field {
+        height: 42px !important;
+        font-size: 0.85rem !important;
+        padding: 0.45rem 0.55rem 0.45rem 1.95rem !important;
+    }
+
+    .header-search-actions {
+        width: auto;
+        flex-shrink: 0;
+        gap: 0.3rem;
+    }
+
+    .header-search-submit {
+        height: 42px !important;
+        padding: 0 0.82rem !important;
+        font-size: 0.78rem !important;
+    }
+
+    .header-wishlist-link {
+        width: 40px;
+        height: 40px;
+    }
+
+    .header-wishlist-link svg {
+        width: 22px;
+        height: 22px;
+    }
+
+    /* Bar Kategori & Toolbar Filter di Mobile */
+    .category-pill {
+        padding: 0.46rem 0.9rem;
+        font-size: 0.8rem;
+    }
+
+    .catalog-filter-toggle-btn {
+        height: 42px;
+        font-size: 0.82rem;
+    }
+
+    .catalog-sort-inline-select {
+        height: 42px !important;
+        font-size: 0.82rem !important;
+    }
+
+    /* Tampilan 3 Alur (Compact Hero Section) Sebaris Proporsional di Mobile */
+    .compact-hero-section {
+        padding: 1.3rem 0 !important;
+    }
+
+    .compact-hero-grid {
+        display: grid !important;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 0.85rem !important;
+    }
+
+    .compact-hero-title {
+        font-size: 1.62rem !important;
+        line-height: 1.02 !important;
+    }
+
+    .compact-hero-sub {
+        margin-top: 0.55rem;
+        padding-top: 0.55rem;
+    }
+
+    .compact-hero-desc {
+        font-size: 0.81rem !important;
+        line-height: 1.46 !important;
+    }
+
+    .compact-hero-visual {
+        margin: 0;
+        padding-top: 0.75rem;
+        padding-right: 0.85rem;
+    }
+
+    .hero-stack.compact-hero-stack {
+        width: 148px !important;
+        max-width: 148px !important;
+        aspect-ratio: 4 / 4.3;
+    }
+
+    .hero-stack.compact-hero-stack .hero-stack-card {
+        border-radius: 16px;
+    }
+
+    .hero-stack.compact-hero-stack .hero-stack-card.pos-1 {
+        transform: translate3d(8px, -7px, 0) scale(0.95) rotate(2deg);
+    }
+
+    .hero-stack.compact-hero-stack .hero-stack-card.pos-2 {
+        transform: translate3d(16px, -14px, 0) scale(0.9) rotate(4deg);
+    }
+
+    .hero-stack.compact-hero-stack .hero-step-corner {
+        width: 27px;
+        height: 27px;
+        font-size: 0.76rem;
+        top: 0.45rem;
+        right: 0.45rem;
+    }
+
+    /* Proporsi Halaman Detail, Form, Auth, & Footer di Mobile Agar Tidak Terlalu Besar / Kecil */
+    .detail-main-photo {
+        max-width: 320px;
+    }
+
+    .auth-header h1 {
+        font-size: 1.65rem !important;
+        line-height: 1.12;
+    }
+
+    .auth-header p {
+        font-size: 0.88rem;
+    }
+
+    /* Footer Ringkas 2 Kolom di Mobile */
+    .footer-inner {
+        padding-top: 2rem;
+        padding-bottom: 4.5rem;
+    }
+
+    .footer-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.35rem 1rem;
+        padding-bottom: 1.5rem;
+    }
+
+    .footer-grid > div:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .footer-brand {
+        font-size: 1.5rem;
+    }
+
+    .footer-bottom {
+        padding-top: 1.1rem;
+        font-size: 0.72rem;
+    }
+
+    .profile-banner {
+        padding: 1.35rem 1.15rem;
+        margin-bottom: 2.25rem;
+        gap: 1.15rem;
+    }
+
+    .profile-avatar {
+        width: 78px;
+        height: 78px;
+        font-size: 1.75rem;
+    }
+
+    .detail-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .detail-actions > form,
+    .detail-actions > a,
+    .detail-actions > button {
+        width: 100%;
+    }
+
+    .detail-actions > form button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    /* Halaman Daftar Chat & Room Chat di Layar 360-390px */
+    .chat-page-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .chat-room-main-link {
+        padding: 0.85rem 0.9rem;
+        gap: 0.7rem;
+    }
+
+    .chat-room-item-strip {
+        padding: 0.5rem 0.9rem;
+    }
+
+    .chat-partner-bar {
+        padding: 0.8rem 0.9rem;
+    }
+
+    .chat-messages-container {
+        padding: 0.85rem;
+        min-height: 260px;
+    }
+
+    .chat-compose-form {
+        padding: 0.85rem 0.9rem;
+    }
+
+    /* Carousel 3 Alur Transaksi (Halaman Tentang / Beranda) Proporsional di Mobile */
+    .carousel-section {
+        padding: 2.25rem 0;
+    }
+
+    .carousel-slide {
+        padding: 1.35rem 0;
+        gap: 1.15rem;
+    }
+
+    .carousel-step-badge {
+        margin-bottom: 0.5rem;
+    }
+
+    .carousel-slide-title {
+        font-size: 1.45rem;
+        margin-bottom: 0.55rem;
+    }
+
+    .carousel-slide-desc {
+        font-size: 0.85rem;
+        line-height: 1.55;
+    }
+
+    .carousel-illustration {
+        max-width: 280px;
+        border-radius: 20px;
+    }
+}
+
+@media (min-width: 640px) and (max-width: 1119px) {
+    .header-with-corner-menu {
+        padding-left: 1.5rem !important;
+        padding-right: 1.5rem !important;
+    }
+
+    .header-marketplace-top > .brand-logo {
+        margin-left: 3.25rem;
     }
 }
 

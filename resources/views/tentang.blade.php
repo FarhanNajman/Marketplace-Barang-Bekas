@@ -21,6 +21,7 @@
             </a>
         </div>
 
+        <div class="auth-wrapper" style="max-width: 920px;">
             <div class="auth-header">
                 <h1>
                     Ruang temu barang baik,<br>

@@ -63,11 +63,15 @@ Route::middleware('auth')->group(function () {
 
 // Fitur Profil & Listing Penjual (Dipisah Barang Tersedia dan Terjual)
 Route::middleware('auth')->group(function () {
+    Route::get('/profil', [ProfilController::class, 'profilSaya'])->name('profil.saya');
     Route::get('/profil/edit', [ProfilController::class, 'edit'])->name('profil.edit');
     Route::put('/profil', [ProfilController::class, 'update'])->name('profil.update');
 });
 
 Route::get('/penjual/{username}', [ProfilController::class, 'show'])->name('profil.show');
+
+// Endpoint ringan pemeriksaan status sesi untuk mencegah pemulihan halaman privat dari bfcache setelah logout
+Route::get('/auth/session-status', [AuthController::class, 'sessionStatus'])->name('auth.session-status');
 
 // Fitur Autentikasi (Registrasi, Verifikasi OTP Nomor HP, Login, & Logout)
 Route::middleware('guest')->group(function () {

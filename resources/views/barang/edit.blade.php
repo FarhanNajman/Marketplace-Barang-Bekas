@@ -4,6 +4,7 @@
 @section('description', 'Edit informasi, foto, atau status barang di Barantau.')
 
 @section('content')
+    <div class="auth-wrapper" style="max-width: 820px;">
         <header class="auth-header">
             <h1>Edit Barang &amp; Status</h1>
             <p>

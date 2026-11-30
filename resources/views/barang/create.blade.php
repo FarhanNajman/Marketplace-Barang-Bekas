@@ -4,6 +4,7 @@
 @section('description', 'Jual barang bekas layak pakai di BARANTAU.')
 
 @section('content')
+    <div class="auth-wrapper" style="max-width: 780px;">
         <header class="auth-header">
             <h1>Jual Barang</h1>
         </header>

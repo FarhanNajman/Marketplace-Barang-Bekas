@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\PreventAuthenticatedBackHistory;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,11 +18,23 @@ return Application::configure(basePath: dirname(__DIR__))
         // agar HTTPS dikenali dengan benar saat deployment di production.
         $middleware->trustProxies(at: '*');
 
+        // Pasang header anti-cache (no-store, no-cache, must-revalidate) pada semua halaman privat
+        // dan halaman yang diakses saat sesi login aktif agar tidak bisa dibuka kembali via Back/Forward setelah logout.
+        $middleware->web(append: [
+            PreventAuthenticatedBackHistory::class,
+        ]);
+
+        $middleware->alias([
+            'nocache' => PreventAuthenticatedBackHistory::class,
+        ]);
+
         $middleware->redirectGuestsTo(function (Request $request) {
             if ($request->is('wishlist*')) {
                 session()->flash('error', 'Silakan masuk terlebih dahulu untuk mengakses dan menyimpan barang ke Wishlist.');
             } elseif ($request->is('chat*') || $request->is('barang/*/chat*')) {
                 session()->flash('error', 'Silakan masuk terlebih dahulu untuk menghubungi penjual atau membuka Room Chat.');
+            } elseif ($request->is('profil*') || $request->is('barang/tambah*') || $request->is('barang/*/edit*')) {
+                session()->flash('error', 'Sesi Anda telah berakhir. Silakan masuk terlebih dahulu untuk mengakses halaman tersebut.');
             }
 
             return route('login');
