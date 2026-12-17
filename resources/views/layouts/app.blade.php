@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="{{ asset('css/app.css') }}">
     @php
         $isHalamanPrivat = request()->routeIs(
+            'admin.*',
             'barang.create',
             'barang.edit',
             'chat.*',
@@ -260,6 +261,14 @@
                             </svg>
                             <span>Profil Saya ({{ '@' . auth()->user()->username }})</span>
                         </a>
+                        @if (auth()->user()->isAdmin())
+                            <a href="{{ route('admin.dashboard') }}" class="hamburger-nav-item {{ request()->routeIs('admin.*') ? 'active' : '' }}" role="menuitem">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                </svg>
+                                <span>Panel Admin</span>
+                            </a>
+                        @endif
                     @else
                         <a href="{{ route('login') }}" class="hamburger-nav-item {{ request()->routeIs('login') ? 'active' : '' }}" role="menuitem">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -1510,6 +1519,11 @@
                 wrapper.appendChild(dropdown);
 
                 selectEl.parentNode.insertBefore(wrapper, selectEl);
+                const wilayahLabel = selectEl.dataset.wilayahLabel || 'kecamatan';
+                if (selectEl.hasAttribute('required')) {
+                    input.setAttribute('required', 'required');
+                    selectEl.removeAttribute('required');
+                }
                 selectEl.style.display = 'none';
 
                 let activeIndex = -1;
@@ -1582,7 +1596,7 @@
                     if (slice.length === 0) {
                         const emptyMsg = document.createElement('div');
                         emptyMsg.className = 'wilayah-dropdown-meta';
-                        emptyMsg.textContent = 'Kecamatan tidak ditemukan. Coba kata kunci kecamatan atau kota/kabupaten lain.';
+                        emptyMsg.textContent = wilayahLabel.charAt(0).toUpperCase() + wilayahLabel.slice(1) + ' tidak ditemukan. Coba kata kunci kota/kabupaten lain.';
                         dropdown.appendChild(emptyMsg);
                         activeIndex = -1;
                         return;
@@ -1608,9 +1622,9 @@
                     const meta = document.createElement('div');
                     meta.className = 'wilayah-dropdown-meta';
                     if (matches.length > maxRender) {
-                        meta.textContent = 'Menampilkan ' + maxRender + ' dari ' + matches.length + ' kecamatan. Ketik lebih spesifik untuk mempersempit.';
+                        meta.textContent = 'Menampilkan ' + maxRender + ' dari ' + matches.length + ' ' + wilayahLabel + '. Ketik untuk mencari.';
                     } else {
-                        meta.textContent = 'Menampilkan ' + matches.length + ' kecamatan.';
+                        meta.textContent = 'Menampilkan ' + matches.length + ' ' + wilayahLabel + '.';
                     }
                     dropdown.appendChild(meta);
                     activeIndex = -1;

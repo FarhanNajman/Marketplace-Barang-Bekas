@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['nama_wilayah', 'jenis_wilayah', 'id_induk'])]
+#[Fillable(['nama_wilayah', 'jenis_wilayah', 'id_induk', 'latitude', 'longitude'])]
 class Wilayah extends Model
 {
     protected $table = 'wilayah';
@@ -20,6 +20,11 @@ class Wilayah extends Model
     public function subWilayah(): HasMany
     {
         return $this->hasMany(self::class, 'id_induk');
+    }
+
+    public function barang(): HasMany
+    {
+        return $this->hasMany(Barang::class, 'kecamatan_id');
     }
 
     public function labelLengkap(): string

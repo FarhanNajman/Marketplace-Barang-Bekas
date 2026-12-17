@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\OtpLupaPassword;
 use App\Models\User;
+use App\Models\Wilayah;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\View\View;
 
@@ -26,7 +28,16 @@ class AuthController extends Controller
      */
     public function showRegisterForm(): View
     {
-        return view('auth.register');
+        $wilayahKelompok = Wilayah::with('induk')
+            ->where('jenis_wilayah', 'kabupaten_kota')
+            ->orderBy('nama_wilayah')
+            ->get()
+            ->groupBy(fn (Wilayah $w) => $w->induk?->nama_wilayah ?? 'Lainnya')
+            ->sortKeys();
+
+        return view('auth.register', [
+            'wilayahKelompok' => $wilayahKelompok,
+        ]);
     }
 
     /**
@@ -38,6 +49,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'username' => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username'],
+            'wilayah_id' => ['required', 'integer', Rule::exists('wilayah', 'id')->where('jenis_wilayah', 'kabupaten_kota')],
             'no_hp' => ['required', 'string', 'max:20', 'unique:users,no_hp'],
             'email' => ['nullable', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'confirmed', PasswordRule::min(8)],
@@ -46,6 +58,8 @@ class AuthController extends Controller
             'username.required' => 'Username wajib diisi.',
             'username.alpha_dash' => 'Username hanya boleh berisi huruf, angka, tanda hubung, dan garis bawah.',
             'username.unique' => 'Username sudah digunakan.',
+            'wilayah_id.required' => 'Wilayah domisili (Kabupaten/Kota) wajib dipilih.',
+            'wilayah_id.exists' => 'Wilayah yang dipilih tidak valid.',
             'no_hp.required' => 'Nomor HP wajib diisi.',
             'no_hp.unique' => 'Nomor HP sudah terdaftar.',
             'email.email' => 'Format alamat email tidak valid.',
@@ -60,6 +74,7 @@ class AuthController extends Controller
         $user = User::create([
             'name' => trim($validated['name']),
             'username' => trim($validated['username']),
+            'wilayah_id' => (int) $validated['wilayah_id'],
             'no_hp' => trim($validated['no_hp']),
             'email' => $email,
             'no_hp_verified_at' => null,
@@ -221,6 +236,15 @@ class AuthController extends Controller
                 ]);
         }
 
+        // Tolak login jika akun dinonaktifkan oleh admin
+        if (! $user->isActive()) {
+            return back()
+                ->withInput($request->only('identitas', 'remember'))
+                ->withErrors([
+                    'identitas' => 'Akun Anda sedang dinonaktifkan oleh admin. Silakan hubungi tim BARANTAU.',
+                ]);
+        }
+
         // Jika nomor HP belum diverifikasi, kirim OTP dan arahkan ke halaman verifikasi
         if (! $user->hasVerifiedPhone()) {
             return $this->issuePhoneVerificationOtp(
@@ -232,8 +256,10 @@ class AuthController extends Controller
         Auth::login($user, $remember);
         $request->session()->regenerate();
 
+        $defaultRedirect = $user->isAdmin() ? route('admin.dashboard') : route('beranda');
+
         return redirect()
-            ->intended(route('beranda'))
+            ->intended($defaultRedirect)
             ->with('status', 'Berhasil masuk sebagai ' . $user->name . '.');
     }
 

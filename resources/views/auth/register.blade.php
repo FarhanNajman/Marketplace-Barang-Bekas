@@ -46,6 +46,37 @@
                 </div>
 
                 <div class="form-group">
+                    <label for="wilayah_id">Wilayah Domisili (Kabupaten / Kota)</label>
+                    <select
+                        id="wilayah_id"
+                        name="wilayah_id"
+                        class="form-control"
+                        data-searchable-wilayah
+                        data-wilayah-label="wilayah"
+                        required
+                    >
+                        <option value="">Pilih Kabupaten / Kota</option>
+                        @foreach (($wilayahKelompok ?? collect()) as $namaProvinsi => $daftarKab)
+                            <optgroup label="{{ $namaProvinsi }}">
+                                @foreach ($daftarKab as $kab)
+                                    <option
+                                        value="{{ $kab->id }}"
+                                        data-provinsi="{{ $namaProvinsi }}"
+                                        {{ (int) old('wilayah_id') === $kab->id ? 'selected' : '' }}
+                                    >
+                                        {{ $kab->nama_wilayah }}
+                                    </option>
+                                @endforeach
+                            </optgroup>
+                        @endforeach
+                    </select>
+                    @error('wilayah_id')
+                        <span class="text-error" role="alert">{{ $message }}</span>
+                    @enderror
+                    <div class="helper-text">Ketik nama kota/kabupaten atau provinsi. Barang di wilayah ini dan sekitarnya akan diprioritaskan di katalog Anda.</div>
+                </div>
+
+                <div class="form-group">
                     <label for="no_hp">Nomor HP</label>
                     <input
                         type="text"

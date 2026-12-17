@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\PreventAuthenticatedBackHistory;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,15 +27,18 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'nocache' => PreventAuthenticatedBackHistory::class,
+            'admin' => EnsureUserIsAdmin::class,
         ]);
 
         $middleware->redirectGuestsTo(function (Request $request) {
-            if ($request->is('wishlist*')) {
+            if ($request->is('admin*')) {
+                session()->flash('error', 'Silakan masuk sebagai Admin terlebih dahulu untuk mengakses Panel Admin.');
+            } elseif ($request->is('wishlist*')) {
                 session()->flash('error', 'Silakan masuk terlebih dahulu untuk mengakses dan menyimpan barang ke Wishlist.');
             } elseif ($request->is('chat*') || $request->is('barang/*/chat*')) {
                 session()->flash('error', 'Silakan masuk terlebih dahulu untuk menghubungi penjual atau membuka Room Chat.');
-            } elseif ($request->is('profil*') || $request->is('barang/tambah*') || $request->is('barang/*/edit*')) {
-                session()->flash('error', 'Sesi Anda telah berakhir. Silakan masuk terlebih dahulu untuk mengakses halaman tersebut.');
+            } elseif ($request->is('profil*') || $request->is('barang/tambah*') || $request->is('barang/*/edit*') || $request->is('barang/*/laporkan*')) {
+                session()->flash('error', 'Silakan masuk terlebih dahulu untuk melanjutkan tindakan tersebut.');
             }
 
             return route('login');

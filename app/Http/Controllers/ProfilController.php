@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Models\Wilayah;
+use App\Services\MediaStorageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -53,13 +55,21 @@ class ProfilController extends Controller
      */
     public function edit(Request $request): View
     {
+        $wilayahKelompok = Wilayah::with('induk')
+            ->where('jenis_wilayah', 'kabupaten_kota')
+            ->orderBy('nama_wilayah')
+            ->get()
+            ->groupBy(fn (Wilayah $w) => $w->induk?->nama_wilayah ?? 'Lainnya')
+            ->sortKeys();
+
         return view('profil.edit', [
             'user' => $request->user(),
+            'wilayahKelompok' => $wilayahKelompok,
         ]);
     }
 
     /**
-     * Perbarui profil pengguna (nama, username, foto profil, dan bio).
+     * Perbarui profil pengguna (nama, username, wilayah, foto profil, dan bio).
      */
     public function update(Request $request): RedirectResponse
     {
@@ -75,6 +85,7 @@ class ProfilController extends Controller
                 'alpha_dash',
                 Rule::unique('users', 'username')->ignore($user->id),
             ],
+            'wilayah_id' => ['nullable', 'integer', Rule::exists('wilayah', 'id')->where('jenis_wilayah', 'kabupaten_kota')],
             'bio' => ['nullable', 'string', 'max:500'],
             'foto_profil' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
@@ -82,6 +93,7 @@ class ProfilController extends Controller
             'username.required' => 'Username wajib diisi.',
             'username.alpha_dash' => 'Username hanya boleh berisi huruf, angka, tanda hubung, dan garis bawah.',
             'username.unique' => 'Username sudah digunakan oleh pengguna lain.',
+            'wilayah_id.exists' => 'Wilayah yang dipilih tidak valid.',
             'bio.max' => 'Bio maksimal 500 karakter.',
             'foto_profil.image' => 'File foto profil harus berupa gambar.',
             'foto_profil.mimes' => 'Format foto profil harus JPG, JPEG, PNG, atau WEBP.',
@@ -91,15 +103,20 @@ class ProfilController extends Controller
         $data = [
             'name' => trim($validated['name']),
             'username' => trim($validated['username']),
+            'wilayah_id' => ! empty($validated['wilayah_id']) ? (int) $validated['wilayah_id'] : null,
             'bio' => isset($validated['bio']) && trim($validated['bio']) !== '' ? trim($validated['bio']) : null,
         ];
 
         if ($request->hasFile('foto_profil')) {
-            if ($user->foto_profil && ! str_starts_with($user->foto_profil, 'http')) {
-                Storage::disk('public')->delete($user->foto_profil);
-            }
+            $mediaService = app(MediaStorageService::class);
+            $mediaService->delete($user->foto_profil);
 
-            $data['foto_profil'] = $request->file('foto_profil')->store('foto-profil', 'public');
+            $data['foto_profil'] = $mediaService->storeCompressedImage(
+                $request->file('foto_profil'),
+                'foto-profil',
+                512,
+                82
+            );
         }
 
         $user->update($data);

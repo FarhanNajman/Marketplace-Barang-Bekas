@@ -2,17 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\PesanChatDihapus;
 use App\Events\PesanChatTerkirim;
 use App\Models\Barang;
+use App\Models\LaporanPesan;
 use App\Models\Pesan;
 use App\Models\RoomChat;
 use App\Models\User;
+use App\Services\MediaStorageService;
 use App\Services\WebPushService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Throwable;
 
@@ -108,14 +113,18 @@ class ChatController extends Controller
     {
         $userId = (int) $request->user()->id;
 
+        $roomChatBase = RoomChat::select('id', 'pembeli_id', 'penjual_id')->find($roomChatId);
+        $isPembeliDiRoom = $roomChatBase && (int) $roomChatBase->pembeli_id === $userId;
+
         $roomChat = RoomChat::with([
             'barang.fotoUtama',
             'barang.foto',
             'barang.kecamatan.induk.induk',
             'pembeli',
             'penjual',
-            'pesan' => function ($query) {
-                $query->with('pengirim')
+            'pesan' => function ($query) use ($isPembeliDiRoom) {
+                $query->with(['pengirim', 'replyTo.pengirim'])
+                    ->where($isPembeliDiRoom ? 'dihapus_oleh_pembeli' : 'dihapus_oleh_penjual', false)
                     ->orderBy('created_at', 'asc')
                     ->orderBy('id', 'asc');
             },
@@ -217,22 +226,71 @@ class ChatController extends Controller
         );
 
         $validated = $request->validate([
-            'isi_pesan' => ['required', 'string', 'max:1000', 'regex:/\S/'],
+            'isi_pesan' => ['nullable', 'string', 'max:1000', 'required_without:lampiran'],
+            'reply_to_id' => ['nullable', 'integer'],
+            'lampiran' => [
+                'nullable',
+                'file',
+                'mimetypes:image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime',
+                'max:10240',
+            ],
         ], [
-            'isi_pesan.required' => 'Isi pesan wajib diisi sebelum dikirim.',
+            'isi_pesan.required_without' => 'Tulis pesan atau pilih gambar/video terlebih dahulu.',
             'isi_pesan.string' => 'Format isi pesan tidak valid.',
             'isi_pesan.max' => 'Isi pesan terlalu panjang (maksimal 1.000 karakter).',
-            'isi_pesan.regex' => 'Pesan tidak boleh hanya berisi spasi kosong.',
+            'lampiran.file' => 'Lampiran harus berupa berkas yang valid.',
+            'lampiran.mimetypes' => 'Lampiran hanya mendukung gambar (JPG, PNG, WEBP, GIF) atau video (MP4, WEBM, MOV).',
+            'lampiran.max' => 'Ukuran gambar atau video maksimal 10 MB.',
         ]);
+
+        $isiPesan = trim((string) ($validated['isi_pesan'] ?? ''));
+        $lampiranPath = null;
+        $lampiranTipe = null;
+
+        if ($request->hasFile('lampiran')) {
+            $file = $request->file('lampiran');
+            $mime = (string) $file->getMimeType();
+            $mediaService = app(MediaStorageService::class);
+            if (str_starts_with($mime, 'video/')) {
+                $lampiranTipe = 'video';
+                $lampiranPath = $mediaService->storeVideo($file, 'chat-lampiran');
+            } else {
+                $lampiranTipe = 'gambar';
+                $lampiranPath = $mediaService->storeCompressedImage($file, 'chat-lampiran', 1280, 80);
+            }
+        }
+
+        if ($isiPesan === '' && $lampiranPath === null) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'message' => 'Tulis pesan atau pilih gambar/video terlebih dahulu.',
+                ], 422);
+            }
+
+            return back()->withErrors(['isi_pesan' => 'Tulis pesan atau pilih gambar/video terlebih dahulu.']);
+        }
+
+        $replyToId = null;
+        if (! empty($validated['reply_to_id'])) {
+            $parentMsg = Pesan::where('id', (int) $validated['reply_to_id'])
+                ->where('room_chat_id', $roomChat->id)
+                ->first();
+            if ($parentMsg) {
+                $replyToId = (int) $parentMsg->id;
+            }
+        }
 
         $pesan = Pesan::create([
             'room_chat_id' => $roomChat->id,
             'pengirim_id' => $userId,
-            'isi_pesan' => trim($validated['isi_pesan']),
+            'reply_to_id' => $replyToId,
+            'isi_pesan' => $isiPesan,
+            'lampiran_path' => $lampiranPath,
+            'lampiran_tipe' => $lampiranTipe,
             'dibaca_pada' => null,
         ]);
 
-        $pesan->load('pengirim');
+        $pesan->load(['pengirim', 'replyTo.pengirim']);
         $namaPengirim = $pesan->pengirim?->name ?? 'Pengguna';
 
         // Perbarui timestamp updated_at pada room chat agar naik ke urutan teratas daftar chat
@@ -277,16 +335,7 @@ class ChatController extends Controller
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
                 'status' => 'ok',
-                'pesan' => [
-                    'id' => (int) $pesan->id,
-                    'room_chat_id' => (int) $pesan->room_chat_id,
-                    'pengirim_id' => (int) $pesan->pengirim_id,
-                    'pengirim_nama' => $namaPengirim,
-                    'isi_pesan' => (string) $pesan->isi_pesan,
-                    'waktu_format' => $pesan->created_at?->format('d M Y, H:i') ?? now()->format('d M Y, H:i'),
-                    'created_at_iso' => $pesan->created_at?->toIso8601String() ?? now()->toIso8601String(),
-                    'dibaca' => false,
-                ],
+                'pesan' => $this->serializePesan($pesan),
             ], 201);
         }
 
@@ -343,10 +392,12 @@ class ChatController extends Controller
         );
 
         $afterId = max(0, (int) $request->query('after_id', 0));
+        $isPembeliDiRoom = (int) $roomChat->pembeli_id === $userId;
 
-        $pesanBaruList = Pesan::with('pengirim')
+        $pesanBaruList = Pesan::with(['pengirim', 'replyTo.pengirim'])
             ->where('room_chat_id', $roomChat->id)
             ->where('id', '>', $afterId)
+            ->where($isPembeliDiRoom ? 'dihapus_oleh_pembeli' : 'dihapus_oleh_penjual', false)
             ->orderBy('created_at', 'asc')
             ->orderBy('id', 'asc')
             ->get();
@@ -368,21 +419,176 @@ class ChatController extends Controller
 
         return response()->json([
             'status' => 'ok',
-            'pesan' => $pesanBaruList->map(function (Pesan $p) {
-                return [
-                    'id' => (int) $p->id,
-                    'room_chat_id' => (int) $p->room_chat_id,
-                    'pengirim_id' => (int) $p->pengirim_id,
-                    'pengirim_nama' => $p->pengirim?->name ?? 'Pengguna',
-                    'isi_pesan' => (string) $p->isi_pesan,
-                    'waktu_format' => $p->created_at?->format('d M Y, H:i') ?? now()->format('d M Y, H:i'),
-                    'created_at_iso' => $p->created_at?->toIso8601String() ?? now()->toIso8601String(),
-                    'dibaca' => $p->dibaca_pada !== null,
-                ];
-            })->values(),
+            'pesan' => $pesanBaruList->map(fn (Pesan $p) => $this->serializePesan($p))->values(),
             'read_message_ids' => $idsMilikSendiriYangSudahDibaca,
             'unread_count' => $this->hitungUnreadUntukPengguna($userId),
         ]);
+    }
+
+    /**
+     * Hapus pesan:
+     * - mode=saya: sembunyikan pesan hanya untuk pengguna ini (tanpa syarat apa pun).
+     * - mode=semua: hapus permanen untuk semua peserta (hanya milik sendiri dan belum dibaca).
+     */
+    public function hapusPesan(Request $request, int $roomChatId, Pesan $pesan): JsonResponse|RedirectResponse
+    {
+        $roomChat = RoomChat::find($roomChatId);
+        if (! $roomChat || (int) $pesan->room_chat_id !== (int) $roomChat->id) {
+            return response()->json(['message' => 'Pesan tidak ditemukan.'], 404);
+        }
+
+        $userId = $this->resolveRoomActorUserId($request, $roomChat);
+
+        abort_unless(
+            $roomChat->adalahPeserta($userId),
+            403,
+            'Anda tidak memiliki izin mengakses pesan ini.'
+        );
+
+        $mode = $request->input('mode', $request->query('mode', 'semua'));
+        $pesanId = (int) $pesan->id;
+
+        if ($mode === 'saya') {
+            $kolomHapus = ((int) $roomChat->pembeli_id === $userId)
+                ? 'dihapus_oleh_pembeli'
+                : 'dihapus_oleh_penjual';
+
+            $pesan->forceFill([$kolomHapus => true])->save();
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json([
+                    'status' => 'ok',
+                    'mode' => 'saya',
+                    'deleted_id' => $pesanId,
+                ]);
+            }
+
+            return back()->with('status', 'Pesan dihapus untuk Anda.');
+        }
+
+        abort_unless(
+            (int) $pesan->pengirim_id === $userId,
+            403,
+            'Anda tidak memiliki izin menghapus pesan ini untuk semua.'
+        );
+
+        if ($pesan->dibaca_pada !== null) {
+            return response()->json([
+                'message' => 'Hapus untuk semua hanya bisa dilakukan sebelum pesan dibaca oleh lawan bicara.',
+            ], 422);
+        }
+
+        if (! empty($pesan->lampiran_path)) {
+            app(MediaStorageService::class)->delete($pesan->lampiran_path);
+        }
+
+        $pesan->delete();
+
+        try {
+            broadcast(new PesanChatDihapus($pesanId, (int) $roomChat->id))->toOthers();
+        } catch (Throwable) {
+        }
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 'ok',
+                'mode' => 'semua',
+                'deleted_id' => $pesanId,
+            ]);
+        }
+
+        return back()->with('status', 'Pesan berhasil dihapus untuk semua.');
+    }
+
+    /**
+     * Laporkan pesan dari lawan bicara agar ditinjau oleh Admin BARANTAU.
+     */
+    public function laporkanPesan(Request $request, int $roomChatId, Pesan $pesan): JsonResponse|RedirectResponse
+    {
+        $roomChat = RoomChat::find($roomChatId);
+        if (! $roomChat || (int) $pesan->room_chat_id !== (int) $roomChat->id) {
+            return response()->json(['message' => 'Pesan tidak ditemukan.'], 404);
+        }
+
+        $userId = $this->resolveRoomActorUserId($request, $roomChat);
+
+        abort_unless(
+            $roomChat->adalahPeserta($userId),
+            403,
+            'Akses ditolak.'
+        );
+
+        if ((int) $pesan->pengirim_id === $userId) {
+            return response()->json([
+                'message' => 'Anda tidak dapat melaporkan pesan Anda sendiri.',
+            ], 422);
+        }
+
+        $sudahMelapor = LaporanPesan::where('pesan_id', $pesan->id)
+            ->where('pelapor_id', $userId)
+            ->where('status', 'menunggu')
+            ->exists();
+
+        if ($sudahMelapor) {
+            return response()->json([
+                'message' => 'Anda sudah melaporkan pesan ini dan sedang ditinjau oleh admin.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'alasan' => ['required', 'string', Rule::in(array_keys(LaporanPesan::DAFTAR_ALASAN))],
+            'keterangan' => ['nullable', 'string', 'max:500'],
+        ], [
+            'alasan.required' => 'Silakan pilih alasan pelaporan pesan.',
+            'alasan.in' => 'Alasan pelaporan pesan tidak valid.',
+            'keterangan.max' => 'Keterangan tambahan maksimal 500 karakter.',
+        ]);
+
+        LaporanPesan::create([
+            'pesan_id' => $pesan->id,
+            'room_chat_id' => $roomChat->id,
+            'pelapor_id' => $userId,
+            'terlapor_id' => (int) $pesan->pengirim_id,
+            'cuplikan_pesan' => Str::limit($pesan->cuplikanRingkas(), 300),
+            'alasan' => $validated['alasan'],
+            'keterangan' => ! empty($validated['keterangan']) ? trim($validated['keterangan']) : null,
+            'status' => 'menunggu',
+        ]);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'status' => 'ok',
+                'message' => 'Laporan pesan berhasil dikirim ke Admin BARANTAU.',
+            ], 201);
+        }
+
+        return back()->with('status', 'Laporan pesan berhasil dikirim ke Admin BARANTAU.');
+    }
+
+    /**
+     * Format data pesan untuk respons JSON (AJAX & sinkronisasi inkremental).
+     *
+     * @return array<string, mixed>
+     */
+    protected function serializePesan(Pesan $p): array
+    {
+        return [
+            'id' => (int) $p->id,
+            'room_chat_id' => (int) $p->room_chat_id,
+            'pengirim_id' => (int) $p->pengirim_id,
+            'pengirim_nama' => $p->pengirim?->name ?? 'Pengguna',
+            'isi_pesan' => (string) $p->isi_pesan,
+            'lampiran_url' => $p->urlLampiran(),
+            'lampiran_tipe' => $p->lampiran_tipe,
+            'reply_to' => $p->replyTo ? [
+                'id' => (int) $p->replyTo->id,
+                'pengirim_nama' => $p->replyTo->pengirim?->name ?? 'Pengguna',
+                'cuplikan' => Str::limit($p->replyTo->cuplikanRingkas(), 80),
+            ] : null,
+            'waktu_format' => $p->created_at?->format('d M Y, H:i') ?? now()->format('d M Y, H:i'),
+            'created_at_iso' => $p->created_at?->toIso8601String() ?? now()->toIso8601String(),
+            'dibaca' => $p->dibaca_pada !== null,
+        ];
     }
 
     /**

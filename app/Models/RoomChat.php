@@ -63,10 +63,15 @@ class RoomChat extends Model
     }
 
     /**
-     * Label peran lawan bicara ('Penjual' atau 'Pembeli').
+     * Label peran lawan bicara ('Admin BARANTAU', 'Penjual', atau 'Pembeli').
      */
     public function peranLawanBicara(int $userId): string
     {
+        $lawan = $this->lawanBicara($userId);
+        if ($lawan && $lawan->isAdmin() && $this->barang_id === null) {
+            return 'Admin BARANTAU';
+        }
+
         return (int) $this->pembeli_id === $userId ? 'Penjual' : 'Pembeli';
     }
 }

@@ -3,6 +3,7 @@
 use App\Services\WebPushService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -99,3 +100,6 @@ Artisan::command('reverb:setup-env', function () {
 
     return 0;
 })->purpose('Siapkan variabel environment Laravel Reverb di .env');
+
+// Jadwalkan pembersihan otomatis lampiran media lama setiap dini hari pukul 02:30
+Schedule::command('barantau:bersihkan-media')->dailyAt('02:30');

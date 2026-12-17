@@ -60,6 +60,11 @@ class Barang extends Model
         return $this->hasMany(RoomChat::class, 'barang_id');
     }
 
+    public function laporan(): HasMany
+    {
+        return $this->hasMany(LaporanBarang::class, 'barang_id');
+    }
+
     public function hargaRupiah(): string
     {
         return 'Rp' . number_format((int) $this->harga, 0, ',', '.');

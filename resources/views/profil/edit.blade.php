@@ -82,6 +82,36 @@
                 </div>
 
                 <div class="form-group">
+                    <label for="wilayah_id">Wilayah Domisili (Kabupaten / Kota)</label>
+                    <select
+                        id="wilayah_id"
+                        name="wilayah_id"
+                        class="form-control"
+                        data-searchable-wilayah
+                        data-wilayah-label="wilayah"
+                    >
+                        <option value="">Belum dipilih (tampilkan semua wilayah)</option>
+                        @foreach (($wilayahKelompok ?? collect()) as $namaProvinsi => $daftarKab)
+                            <optgroup label="{{ $namaProvinsi }}">
+                                @foreach ($daftarKab as $kab)
+                                    <option
+                                        value="{{ $kab->id }}"
+                                        data-provinsi="{{ $namaProvinsi }}"
+                                        {{ (int) old('wilayah_id', $user->wilayah_id) === $kab->id ? 'selected' : '' }}
+                                    >
+                                        {{ $kab->nama_wilayah }}
+                                    </option>
+                                @endforeach
+                            </optgroup>
+                        @endforeach
+                    </select>
+                    @error('wilayah_id')
+                        <span class="text-error" role="alert">{{ $message }}</span>
+                    @enderror
+                    <div class="helper-text">Ketik nama kota/kabupaten atau provinsi untuk mengubah wilayah prioritas katalog Anda.</div>
+                </div>
+
+                <div class="form-group">
                     <label for="bio">Bio Singkat</label>
                     <textarea
                         id="bio"

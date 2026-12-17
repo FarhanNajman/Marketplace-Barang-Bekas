@@ -21,6 +21,17 @@ class PreventAuthenticatedBackHistory
     {
         $wasAuthenticatedBefore = Auth::check();
 
+        // Jika akun pengguna dinonaktifkan oleh admin saat sesi masih aktif, paksa keluar segera
+        if ($wasAuthenticatedBefore && Auth::user() && ! Auth::user()->isActive()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()
+                ->route('login')
+                ->with('error', 'Akun Anda telah dinonaktifkan oleh admin. Silakan hubungi tim BARANTAU.');
+        }
+
         $response = $next($request);
 
         if ($response instanceof BinaryFileResponse || $response instanceof StreamedResponse) {
@@ -28,6 +39,7 @@ class PreventAuthenticatedBackHistory
         }
 
         $isPrivateRoute = $request->routeIs(
+            'admin.*',
             'barang.create',
             'barang.store',
             'barang.edit',

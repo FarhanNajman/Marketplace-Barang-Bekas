@@ -374,8 +374,100 @@
                     </form>
                 </div>
             @endif
+
+            @if (! auth()->check() || (int) auth()->id() !== (int) $barang->user_id)
+                <div class="detail-report-bar">
+                    @auth
+                        <button
+                            type="button"
+                            class="detail-report-trigger"
+                            id="btn-buka-modal-laporan"
+                            onclick="openReportModal()"
+                        >
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+                                <line x1="4" y1="22" x2="4" y2="15"/>
+                            </svg>
+                            <span>Laporkan Iklan Ini</span>
+                        </button>
+                    @else
+                        <a href="{{ route('login') }}" class="detail-report-trigger" id="btn-login-laporkan">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+                                <line x1="4" y1="22" x2="4" y2="15"/>
+                            </svg>
+                            <span>Masuk untuk Melaporkan Iklan</span>
+                        </a>
+                    @endauth
+                </div>
+            @endif
         </div>
     </div>
+
+    @auth
+        @if ((int) auth()->id() !== (int) $barang->user_id)
+            <!-- Modal Laporkan Iklan -->
+            <div
+                class="report-modal-backdrop"
+                id="modal-laporan-barang"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="heading-modal-laporan"
+                onclick="if (event.target === this) closeReportModal()"
+            >
+                <div class="report-modal-card">
+                    <div class="report-modal-header">
+                        <h2 id="heading-modal-laporan" class="report-modal-title">Laporkan Iklan</h2>
+                        <button
+                            type="button"
+                            class="report-modal-close"
+                            onclick="closeReportModal()"
+                            aria-label="Tutup form laporan"
+                        >
+                            &times;
+                        </button>
+                    </div>
+                    <p class="report-modal-desc">
+                        Pilih alasan mengapa listing <strong>{{ $barang->nama_barang }}</strong> perlu ditinjau oleh admin BARANTAU.
+                    </p>
+
+                    <form method="POST" action="{{ route('barang.laporkan', $barang) }}" class="report-modal-form">
+                        @csrf
+                        <div class="report-reasons-list" role="radiogroup" aria-label="Pilih alasan pelaporan">
+                            @foreach (\App\Models\LaporanBarang::DAFTAR_ALASAN as $kodeAlasan => $labelAlasan)
+                                <label class="report-reason-option">
+                                    <input
+                                        type="radio"
+                                        name="alasan"
+                                        value="{{ $kodeAlasan }}"
+                                        {{ old('alasan', 'penipuan') === $kodeAlasan ? 'checked' : '' }}
+                                        required
+                                    >
+                                    <span>{{ $labelAlasan }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+
+                        <div class="form-group" style="margin-top: 0.9rem;">
+                            <label for="laporan-keterangan" class="form-label">Keterangan Tambahan (Opsional)</label>
+                            <textarea
+                                id="laporan-keterangan"
+                                name="keterangan"
+                                rows="3"
+                                maxlength="500"
+                                class="form-control"
+                            >{{ old('keterangan') }}</textarea>
+                        </div>
+
+                        <div class="report-modal-actions">
+                            <button type="button" class="button-outline" onclick="closeReportModal()">Batal</button>
+                            <button type="submit" class="btn">Kirim Laporan</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+    @endauth
 
     <!-- Lightbox Pratinjau Foto Barang (Klik gambar untuk memperbesar & geser/scroll ke samping) -->
     @if ($daftarFoto->isNotEmpty())
@@ -712,5 +804,25 @@
                     showBoundaryFallback();
                 });
         }
+
+        function openReportModal() {
+            const modal = document.getElementById('modal-laporan-barang');
+            if (!modal) return;
+            modal.classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeReportModal() {
+            const modal = document.getElementById('modal-laporan-barang');
+            if (!modal) return;
+            modal.classList.remove('open');
+            document.body.style.overflow = '';
+        }
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                closeReportModal();
+            }
+        });
     </script>
 @endsection

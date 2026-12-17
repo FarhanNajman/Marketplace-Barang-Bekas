@@ -289,7 +289,14 @@
                     </div>
                 </div>
 
-                
+                @if (!empty($wilayahPrioritasAktif) && ! $adaFilterWilayah)
+                    <div class="catalog-active-filter-bar" role="status" style="margin-top: 0.65rem;">
+                        <span class="catalog-active-filter-text">
+                            Prioritas lokasi Anda: <strong>{{ $wilayahPrioritasAktif->nama_wilayah }}</strong> &amp; wilayah terdekatnya
+                        </span>
+                        <a href="{{ route('profil.edit') }}" class="catalog-active-reset-link">Ubah Wilayah</a>
+                    </div>
+                @endif
             </form>
         </div>
 

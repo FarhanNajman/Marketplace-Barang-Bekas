@@ -1,10 +1,17 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminBarangController;
+use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminKategoriController;
+use App\Http\Controllers\Admin\AdminLaporanController;
+use App\Http\Controllers\Admin\AdminUserController;
+use App\Http\Controllers\Admin\AdminWilayahController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\LupaPasswordController;
 use App\Http\Controllers\BarangController;
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\LaporanBarangController;
 use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\PushSubscriptionController;
 use App\Http\Controllers\WishlistController;
@@ -24,6 +31,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/barang/{barang}', [BarangController::class, 'update'])->name('barang.update');
     Route::patch('/barang/{barang}/status', [BarangController::class, 'updateStatus'])->name('barang.update-status');
     Route::delete('/barang/{barang}', [BarangController::class, 'destroy'])->name('barang.destroy');
+    Route::post('/barang/{barang}/laporkan', [LaporanBarangController::class, 'store'])->name('barang.laporkan');
 });
 
 // Halaman Detail Barang (Publik — diletakkan setelah /barang/tambah agar tidak tertangkap wildcard)
@@ -40,6 +48,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/chat/{roomChat}/pesan', [ChatController::class, 'kirimPesan'])
         ->whereNumber('roomChat')
         ->name('chat.pesan.store');
+    Route::delete('/chat/{roomChat}/pesan/{pesan}', [ChatController::class, 'hapusPesan'])
+        ->whereNumber(['roomChat', 'pesan'])
+        ->name('chat.pesan.destroy');
+    Route::post('/chat/{roomChat}/pesan/{pesan}/laporkan', [ChatController::class, 'laporkanPesan'])
+        ->whereNumber(['roomChat', 'pesan'])
+        ->name('chat.pesan.laporkan');
     Route::post('/chat/{roomChat}/baca', [ChatController::class, 'tandaiDibaca'])
         ->whereNumber('roomChat')
         ->name('chat.baca');
@@ -113,3 +127,33 @@ Route::get('/reset-password/{token}', [LupaPasswordController::class, 'showReset
 
 Route::post('/reset-password', [LupaPasswordController::class, 'resetWithEmailToken'])
     ->name('password.update');
+
+// Panel Admin BARANTAU (Hanya untuk pengguna terautentikasi dengan role admin)
+Route::prefix('admin')
+    ->name('admin.')
+    ->middleware(['auth', 'admin'])
+    ->group(function () {
+        Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+        Route::get('/kategori', [AdminKategoriController::class, 'index'])->name('kategori.index');
+        Route::post('/kategori', [AdminKategoriController::class, 'store'])->name('kategori.store');
+        Route::put('/kategori/{kategori}', [AdminKategoriController::class, 'update'])->name('kategori.update');
+        Route::delete('/kategori/{kategori}', [AdminKategoriController::class, 'destroy'])->name('kategori.destroy');
+
+        Route::get('/wilayah', [AdminWilayahController::class, 'index'])->name('wilayah.index');
+        Route::post('/wilayah', [AdminWilayahController::class, 'store'])->name('wilayah.store');
+        Route::put('/wilayah/{wilayah}', [AdminWilayahController::class, 'update'])->name('wilayah.update');
+        Route::delete('/wilayah/{wilayah}', [AdminWilayahController::class, 'destroy'])->name('wilayah.destroy');
+
+        Route::get('/barang', [AdminBarangController::class, 'index'])->name('barang.index');
+        Route::delete('/barang/{barang}', [AdminBarangController::class, 'destroy'])->name('barang.destroy');
+
+        Route::get('/laporan', [AdminLaporanController::class, 'index'])->name('laporan.index');
+        Route::patch('/laporan/{laporan}/abaikan', [AdminLaporanController::class, 'abaikan'])->name('laporan.abaikan');
+        Route::patch('/laporan/{laporan}/tindaklanjuti', [AdminLaporanController::class, 'tindaklanjuti'])->name('laporan.tindaklanjuti');
+        Route::patch('/laporan-pesan/{laporanPesan}/abaikan', [AdminLaporanController::class, 'abaikanPesan'])->name('laporan-pesan.abaikan');
+        Route::patch('/laporan-pesan/{laporanPesan}/tindaklanjuti', [AdminLaporanController::class, 'tindaklanjutiPesan'])->name('laporan-pesan.tindaklanjuti');
+
+        Route::get('/pengguna', [AdminUserController::class, 'index'])->name('pengguna.index');
+        Route::patch('/pengguna/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('pengguna.toggle-status');
+    });

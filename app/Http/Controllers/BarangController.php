@@ -8,6 +8,7 @@ use App\Models\Kategori;
 use App\Models\RoomChat;
 use App\Models\Wilayah;
 use App\Models\Wishlist;
+use App\Services\MediaStorageService;
 use Database\Seeders\KategoriSeeder;
 use Database\Seeders\WilayahSeeder;
 use Illuminate\Http\JsonResponse;
@@ -150,23 +151,37 @@ class BarangController extends Controller
 
         // Filter cepat "Baru ditambahkan": hanya menampilkan barang yang diposting dalam 2 hari terakhir.
         if ($hanyaBaruDitambahkan) {
-            $query->where('created_at', '>=', now()->subDays(2));
+            $query->where('barang.created_at', '>=', now()->subDays(2));
+        }
+
+        // Prioritas Wilayah Pengguna: jika pengguna login memiliki wilayah domisili dan tidak sedang
+        // memfilter wilayah tertentu secara manual, tampilkan barang di wilayahnya terlebih dahulu,
+        // lalu dilanjutkan dengan wilayah terdekatnya.
+        $wilayahPrioritasAktif = null;
+        $userWilayahId = $request->user()?->wilayah_id ? (int) $request->user()->wilayah_id : null;
+
+        if ($userWilayahId && ! $kecamatanId && ! $kabupatenKotaId && ! $provinsiId) {
+            $userWilayah = Wilayah::with('induk')->find($userWilayahId);
+            if ($userWilayah) {
+                $wilayahPrioritasAktif = $userWilayah;
+                $this->terapkanUrutanPrioritasWilayah($query, $userWilayah);
+            }
         }
 
         // Pengurutan hasil pencarian
         switch ($urutkan) {
             case 'harga_asc':
-                $query->orderBy('harga', 'asc')->orderByDesc('id');
+                $query->orderBy('barang.harga', 'asc')->orderByDesc('barang.id');
                 break;
             case 'harga_desc':
-                $query->orderBy('harga', 'desc')->orderByDesc('id');
+                $query->orderBy('barang.harga', 'desc')->orderByDesc('barang.id');
                 break;
             case 'terlama':
-                $query->orderBy('created_at', 'asc')->orderBy('id', 'asc');
+                $query->orderBy('barang.created_at', 'asc')->orderBy('barang.id', 'asc');
                 break;
             case 'terbaru':
             default:
-                $query->orderByDesc('created_at')->orderByDesc('id');
+                $query->orderByDesc('barang.created_at')->orderByDesc('barang.id');
                 break;
         }
 
@@ -224,7 +239,138 @@ class BarangController extends Controller
             'hanyaBaruDitambahkan' => $hanyaBaruDitambahkan,
             'urutkan' => $urutkan,
             'wishlistBarangIds' => $wishlistBarangIds,
+            'wilayahPrioritasAktif' => $wilayahPrioritasAktif,
         ]);
+    }
+
+    /**
+     * Susun prioritas urutan katalog berdasarkan wilayah domisili pengguna:
+     * 0 = Wilayah domisili pengguna sendiri (mis. Kota Padang),
+     * 1..N = Wilayah kabupaten/kota terdekat (mis. Padang Pariaman, Kota Pariaman, Kota Solok, Pesisir Selatan),
+     * 100 = Kabupaten/kota lain dalam provinsi yang sama,
+     * 200 = Provinsi lainnya.
+     */
+    protected function terapkanUrutanPrioritasWilayah($query, Wilayah $userWilayah): void
+    {
+        $targetKabId = $userWilayah->jenis_wilayah === 'kecamatan'
+            ? (int) $userWilayah->id_induk
+            : (int) $userWilayah->id;
+
+        $targetKab = $targetKabId === (int) $userWilayah->id
+            ? $userWilayah
+            : Wilayah::with('induk')->find($targetKabId);
+
+        if (! $targetKab) {
+            return;
+        }
+
+        $targetProvId = (int) $targetKab->id_induk;
+
+        $query->leftJoin('wilayah as kec_prio', 'barang.kecamatan_id', '=', 'kec_prio.id')
+            ->leftJoin('wilayah as kab_prio', 'kec_prio.id_induk', '=', 'kab_prio.id')
+            ->select('barang.*');
+
+        $tetanggaIds = $this->daftarIdWilayahTerdekat($targetKab);
+
+        $caseSql = 'CASE WHEN kab_prio.id = ' . $targetKabId . ' THEN 0';
+        $rank = 1;
+        foreach ($tetanggaIds as $neighborId) {
+            $neighborIdInt = (int) $neighborId;
+            if ($neighborIdInt > 0 && $neighborIdInt !== $targetKabId) {
+                $caseSql .= ' WHEN kab_prio.id = ' . $neighborIdInt . ' THEN ' . $rank;
+                $rank++;
+            }
+        }
+        if ($targetProvId > 0) {
+            $caseSql .= ' WHEN kab_prio.id_induk = ' . $targetProvId . ' THEN 100';
+        }
+        $caseSql .= ' ELSE 200 END';
+
+        $query->orderByRaw($caseSql . ' ASC');
+    }
+
+    /**
+     * Tentukan daftar ID kabupaten/kota terdekat secara berurutan:
+     * menggunakan jarak koordinat (jika tersedia di tabel wilayah) dan peta kedekatan geografis.
+     *
+     * @return list<int>
+     */
+    protected function daftarIdWilayahTerdekat(Wilayah $targetKab): array
+    {
+        $petaKedekatan = [
+            'Kota Padang' => [
+                'Kabupaten Padang Pariaman',
+                'Kota Pariaman',
+                'Kota Solok',
+                'Kabupaten Pesisir Selatan',
+                'Kabupaten Solok',
+                'Kota Padang Panjang',
+                'Kabupaten Tanah Datar',
+                'Kota Bukittinggi',
+                'Kabupaten Agam',
+                'Kota Sawahlunto',
+                'Kabupaten Sijunjung',
+                'Kota Payakumbuh',
+                'Kabupaten Lima Puluh Kota',
+                'Kabupaten Pasaman',
+                'Kabupaten Pasaman Barat',
+                'Kabupaten Solok Selatan',
+                'Kabupaten Dharmasraya',
+                'Kabupaten Kepulauan Mentawai',
+            ],
+            'Kabupaten Padang Pariaman' => ['Kota Pariaman', 'Kota Padang', 'Kota Padang Panjang', 'Kabupaten Agam', 'Kota Bukittinggi', 'Kabupaten Tanah Datar'],
+            'Kota Pariaman' => ['Kabupaten Padang Pariaman', 'Kota Padang', 'Kabupaten Agam', 'Kabupaten Pasaman Barat'],
+            'Kota Solok' => ['Kabupaten Solok', 'Kota Padang', 'Kota Sawahlunto', 'Kabupaten Tanah Datar', 'Kabupaten Sijunjung'],
+            'Kabupaten Pesisir Selatan' => ['Kota Padang', 'Kabupaten Solok', 'Kabupaten Solok Selatan', 'Kota Solok'],
+            'Kota Bukittinggi' => ['Kabupaten Agam', 'Kota Padang Panjang', 'Kabupaten Tanah Datar', 'Kota Payakumbuh', 'Kabupaten Lima Puluh Kota', 'Kota Padang'],
+        ];
+
+        $orderedIds = [];
+
+        // 1. Jika wilayah memiliki koordinat latitude & longitude, urutkan kabupaten/kota lain berdasarkan jarak Haversine
+        if ($targetKab->latitude !== null && $targetKab->longitude !== null) {
+            $lat1 = deg2rad((float) $targetKab->latitude);
+            $lon1 = deg2rad((float) $targetKab->longitude);
+
+            $kandidatKoordinat = Wilayah::where('jenis_wilayah', 'kabupaten_kota')
+                ->where('id', '!=', $targetKab->id)
+                ->whereNotNull('latitude')
+                ->whereNotNull('longitude')
+                ->get()
+                ->map(function (Wilayah $w) use ($lat1, $lon1) {
+                    $lat2 = deg2rad((float) $w->latitude);
+                    $lon2 = deg2rad((float) $w->longitude);
+                    $dLat = $lat2 - $lat1;
+                    $dLon = $lon2 - $lon1;
+                    $a = sin($dLat / 2) ** 2 + cos($lat1) * cos($lat2) * (sin($dLon / 2) ** 2);
+                    $jarak = 6371 * 2 * asin(min(1.0, sqrt($a)));
+                    return ['id' => (int) $w->id, 'jarak' => $jarak];
+                })
+                ->sortBy('jarak')
+                ->pluck('id')
+                ->all();
+
+            $orderedIds = array_merge($orderedIds, $kandidatKoordinat);
+        }
+
+        // 2. Lengkapi dari peta kedekatan geografis berdasarkan nama kabupaten/kota
+        $namaTerdekat = $petaKedekatan[$targetKab->nama_wilayah] ?? [];
+        if (! empty($namaTerdekat)) {
+            $byName = Wilayah::where('jenis_wilayah', 'kabupaten_kota')
+                ->whereIn('nama_wilayah', $namaTerdekat)
+                ->pluck('id', 'nama_wilayah');
+
+            foreach ($namaTerdekat as $nama) {
+                if (isset($byName[$nama])) {
+                    $id = (int) $byName[$nama];
+                    if (! in_array($id, $orderedIds, true)) {
+                        $orderedIds[] = $id;
+                    }
+                }
+            }
+        }
+
+        return $orderedIds;
     }
 
     /**
@@ -332,8 +478,9 @@ class BarangController extends Controller
         ]);
 
         if ($request->hasFile('foto')) {
+            $mediaService = app(MediaStorageService::class);
             foreach ($request->file('foto') as $fileFoto) {
-                $path = $fileFoto->store('foto-barang', 'public');
+                $path = $mediaService->storeCompressedImage($fileFoto, 'foto-barang', 1280, 80);
 
                 FotoBarang::create([
                     'barang_id' => $barang->id,
@@ -506,24 +653,19 @@ class BarangController extends Controller
                 ->withInput();
         }
 
+        $mediaService = app(MediaStorageService::class);
+
         // Hapus hanya foto-foto lama yang dicentang oleh pemilik barang
         foreach ($fotoYangAkanDihapus as $fotoLama) {
-            if (
-                $fotoLama->path_foto
-                && ! str_starts_with($fotoLama->path_foto, 'http://')
-                && ! str_starts_with($fotoLama->path_foto, 'https://')
-                && ! str_starts_with($fotoLama->path_foto, 'images/')
-            ) {
-                Storage::disk('public')->delete($fotoLama->path_foto);
-            }
+            $mediaService->delete($fotoLama->path_foto);
 
             $fotoLama->delete();
         }
 
-        // Simpan foto baru apabila penjual mengunggah foto tambahan
+        // Simpan foto baru apabila penjual mengunggah foto tambahan (otomatis dikompres)
         if ($request->hasFile('foto_baru')) {
             foreach ($request->file('foto_baru') as $fileFoto) {
-                $path = $fileFoto->store('foto-barang', 'public');
+                $path = $mediaService->storeCompressedImage($fileFoto, 'foto-barang', 1280, 80);
 
                 FotoBarang::create([
                     'barang_id' => $barang->id,

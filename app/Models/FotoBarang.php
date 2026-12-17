@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\MediaStorageService;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,15 +19,7 @@ class FotoBarang extends Model
 
     public function urlFoto(): string
     {
-        if (str_starts_with($this->path_foto, 'http://') || str_starts_with($this->path_foto, 'https://')) {
-            return $this->path_foto;
-        }
-
-        if (str_starts_with($this->path_foto, 'images/')) {
-            return asset($this->path_foto);
-        }
-
-        return asset('storage/' . ltrim($this->path_foto, '/'));
+        return MediaStorageService::resolveUrl($this->path_foto) ?? '';
     }
 }
 

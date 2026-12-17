@@ -106,7 +106,7 @@
                                     @if ((int) $pesanTerakhir->pengirim_id === $userId)
                                         <span class="chat-preview-sender">Anda:</span>
                                     @endif
-                                    {{ \Illuminate\Support\Str::limit($pesanTerakhir->isi_pesan, 100) }}
+                                    {{ \Illuminate\Support\Str::limit($pesanTerakhir->cuplikanRingkas(), 100) }}
                                 @else
                                     <span style="font-style: italic;">Belum ada pesan. Klik untuk memulai percakapan.</span>
                                 @endif
